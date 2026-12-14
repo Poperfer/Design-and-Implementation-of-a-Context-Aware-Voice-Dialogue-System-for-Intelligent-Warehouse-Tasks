@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能语音仓库系统 - 管理端</title>
+    <!-- 引入统一设计系统 -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}?v=20260411">
+    <!-- 引入 Lucide 图标库 -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/common.css') }}?v=20260411">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}?v=20260411">
+    <!-- 引入 ECharts -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script>
+        // 检查ECharts是否加载成功
+        window.addEventListener('load', function() {
+            if (typeof echarts === 'undefined') {
+                // 动态加载备用CDN
+                var script = document.createElement('script');
+                script.src = 'https://unpkg.com/echarts@5.4.3/dist/echarts.min.js';
+                document.head.appendChild(script);
+            }
+        });
+    </script>
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <nav class="top-navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <h1>智能语音仓库系统</h1>
+                <span class="badge">管理端</span>
+            </div>
+            
+            <div class="nav-center">
+                <div class="nav-tabs">
+                    <div class="nav-tab active" data-tab="rules" onclick="switchTab('rules')">规则管理</div>
+                    <div class="nav-tab" data-tab="dictionary" onclick="switchTab('dictionary')">词典管理</div>
+                    <div class="nav-tab" data-tab="users" onclick="switchTab('users')">用户管理</div>
+                    <div class="nav-tab" data-tab="monitoring" onclick="switchTab('monitoring')">状态监控</div>
+                    <div class="nav-tab" data-tab="analytics" onclick="switchTab('analytics')">日志分析</div>
+                    <div class="nav-tab" data-tab="logs" onclick="switchTab('logs')">仓管日志</div>
+                    <div class="nav-tab" data-tab="admin-logs" onclick="switchTab('admin-logs'); loadAdminOperationLogs(); loadAdminLogFilters();">管理员日志</div>
+                    <div class="nav-tab" data-tab="sandbox" onclick="switchTab('sandbox')">规则沙箱</div>
+                    <div class="nav-tab" data-tab="settings" onclick="switchTab('settings')">系统设置</div>
+                </div>
+            </div>
+            
+            <div class="nav-right">
+                <div class="user-dropdown">
+                    <button class="user-menu-btn" id="userMenuBtn">
+                        <span class="user-name">{{ user_info.full_name or user_info.username }}</span>
+                        <span class="user-role">管理员</span>
+                    </button>
+                    <div class="user-dropdown-menu" id="userDropdownMenu">
+                        <a href="#" class="dropdown-item" onclick="showUserSettings(); return false;">个人设置</a>
+                        <a href="#" class="dropdown-item" onclick="switchAccount(); return false;">切换账号</a>
+                        <div class="dropdown-divider"></div>
+                        <a href="#" class="dropdown-item logout-item" onclick="logout(); return false;">退出登录</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区域 -->
+    <div class="main-container">
+        <!-- 1. 规则管理标签页 -->
+        <div class="tab-content active" id="rules-tab">
+            <div class="content-header">
+                <h2>规则管理</h2>
+                <div class="header-actions">
+                    <input type="text" id="ruleSearchInput" class="filter-input" placeholder="搜索规则名称、模式..." style="width: 200px; padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px;" onkeypress="if(event.key==='Enter')searchRules()">
+                    <button class="btn btn-secondary" onclick="searchRules()" title="搜索">
+                        <span class="icon">🔍</span>
+                    </button>
+                    <select id="ruleTypeFilter" class="filter-select" onchange="filterRules()">
+                        <option value="all">全部类型</option>
+                        <option value="intent">意图规则</option>
+                        <option value="slot">槽位规则</option>
+                        <option value="state">状态转移规则</option>
+                    </select>
+                    <button class="btn btn-primary" onclick="addRule()">
+                        <span class="icon">➕</span> 新增规则
+                    </button>
+                </div>
+            </div>
+            <div class="content-body">
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>规则 ID</th>
+                                <th>规则名称</th>
+                                <th>规则类型</th>
+                                <th>意图/目标</th>
+                                <th>示例句/模式</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rulesTableBody">
+                            <!-- 动态插入规则数据 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 词典管理标签页 -->
+        <div class="tab-content" id="dictionary-tab">
+            <div class="content-header">
+                <h2>词典管理</h2>
+                <div class="header-actions">
+                    <input type="text" id="dictionarySearchInput" class="filter-input" placeholder="搜索词条、同义词..." style="width: 200px; padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px;" onkeypress="if(event.key==='Enter')searchDictionary()">
+                    <button class="btn btn-secondary" onclick="searchDictionary()" title="搜索">
+                        <span class="icon">🔍</span>
+                    </button>
+                    <select id="dictionaryTypeFilter" class="filter-select" onchange="filterDictionary()">
+                        <option value="all">全部类型</option>
+                        <option value="product">商品词典</option>
+                        <option value="location">库位词典</option>
+                        <option value="unit">单位词典</option>
+                        <option value="action">操作词典</option>
+                        <option value="category">分类词典</option>
+                    </select>
+                    <button class="btn btn-primary" onclick="addDictionaryItem()">
+                        <span class="icon">➕</span> 新增词条
+                    </button>
+                </div>
+            </div>
+            <div class="content-body">
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>词条 ID</th>
+                                <th>词条名称</th>
+                                <th>词典类型</th>
+                                <th>同义词</th>
+                                <th>拼音缩写</th>
+                                <th>分类</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dictionaryTableBody">
+                            <!-- 动态插入词典数据 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. 用户管理标签页 -->
+        <div class="tab-content" id="users-tab">
+            <div class="content-header">
+                <h2>用户管理</h2>
+                <div class="header-actions">
+                    <button class="btn btn-secondary" onclick="loadUsers()">
+                        <span class="icon">🔄</span> 刷新列表
+                    </button>
+                    <button class="btn btn-primary" onclick="addUser()">
+                        <span class="icon">➕</span> 新增用户
+                    </button>
+                </div>
+            </div>
+            <div class="content-body">
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>用户 ID</th>
+                                <th>用户名</th>
+                                <th>姓名</th>
+                                <th>角色</th>
+                                <th>所属仓库</th>
+                                <th>状态</th>
+                                <th>在线状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersTableBody">
+                            <!-- 动态插入用户数据 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- 在线用户实时显示 -->
+            <div class="online-users-section" style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 8px;">
+                <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                    <h3 style="margin: 0;">在线用户</h3>
+                    <span class="online-count" id="onlineUsersCount" style="background: #27ae60; color: white; padding: 4px 12px; border-radius: 12px; font-size: 14px;">0 人在线</span>
+                </div>
+                <div id="onlineUsersList" class="online-users-grid" style="display: flex; flex-wrap: wrap; gap: 10px;">
+                    <!-- 动态加载在线用户 -->
+                    <div style="padding: 20px; text-align: center; color: #999;">正在加载...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. 上下文状态监控标签页 -->
+        <div class="tab-content" id="monitoring-tab">
+            <div class="content-header">
+                <h2>上下文状态监控</h2>
+                <div class="header-actions">
+                    <button class="btn btn-secondary" onclick="refreshMonitoring()">
+                        <span class="icon">🔄</span> 刷新状态
+                    </button>
+                </div>
+            </div>
+                    
+            <div class="content-body">
+                <h3 style="margin-bottom: 15px;">在线仓管员状态</h3>
+                <div class="monitoring-grid" id="monitoringGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 20px;">
+                    <!-- 动态加载会话状态卡片 -->
+                    <div style="padding: 40px; text-align: center; color: #999; grid-column: 1 / -1;">正在加载监控数据...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. 对话日志分析标签页 -->
+        <div class="tab-content" id="analytics-tab">
+            <div class="content-header">
+                <h2>对话日志分析</h2>
+                <div class="header-actions">
+                    <select id="analyticsDateRange" class="filter-select">
+                        <option value="today">今日</option>
+                        <option value="week">最近 7 天</option>
+                        <option value="month">本月</option>
+                        <option value="all">全部时间</option>
+                    </select>
+                    <button class="btn btn-secondary" onclick="refreshAnalytics()">
+                        <span class="icon">🔄</span> 刷新分析
+                    </button>
+                    <button class="btn btn-success" onclick="exportAnalytics()">
+                        <span class="icon">📊</span> 导出报表
+                    </button>
+                </div>
+            </div>
+            <div class="content-body">
+                <div class="analytics-dashboard">
+                    <!-- 统计卡片 -->
+                    <div class="analytics-cards" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 20px;">
+                        <div class="analytics-card" style="background: white; padding: 20px; border-radius: 8px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
+                            <h3 style="color: #7f8c8d; font-size: 14px; margin-bottom: 10px;">总指令数</h3>
+                            <div class="card-value" id="totalCommands" style="font-size: 32px; font-weight: bold; color: #3498db;">0</div>
+                            <div class="card-desc" style="color: #95a5a6; font-size: 12px;">条</div>
+                        </div>
+                        <div class="analytics-card" style="background: white; padding: 20px; border-radius: 8px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
+                            <h3 style="color: #7f8c8d; font-size: 14px; margin-bottom: 10px;">成功识别</h3>
+                            <div class="card-value" id="successRate" style="font-size: 32px; font-weight: bold; color: #27ae60;">0%</div>
+                            <div class="card-desc" style="color: #95a5a6; font-size: 12px;">准确率</div>
+                        </div>
+                        <div class="analytics-card" style="background: white; padding: 20px; border-radius: 8px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
+                            <h3 style="color: #7f8c8d; font-size: 14px; margin-bottom: 10px;">高频指令 TOP1</h3>
+                            <div class="card-value" id="topCommand" style="font-size: 24px; font-weight: bold; color: #9b59b6;">--</div>
+                            <div class="card-desc" style="color: #95a5a6; font-size: 12px;" id="topCommandCount">0 次</div>
+                        </div>
+                        <div class="analytics-card" style="background: white; padding: 20px; border-radius: 8px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
+                            <h3 style="color: #7f8c8d; font-size: 14px; margin-bottom: 10px;">失败指令数</h3>
+                            <div class="card-value" id="failedCommands" style="font-size: 32px; font-weight: bold; color: #e74c3c;">0</div>
+                            <div class="card-desc" style="color: #95a5a6; font-size: 12px;">条</div>
+                        </div>
+                    </div>
+                    
+                    <!-- 图表区域 -->
+                    <div class="charts-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+                        <div class="chart-container" style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
+                            <h3 style="margin-bottom: 15px; color: #2c3e50;">指令趋势图</h3>
+                            <div id="commandTrendChart" style="height: 250px; position: relative;"></div>
+                        </div>
+                        <div class="chart-container" style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
+                            <h3 style="margin-bottom: 15px; color: #2c3e50;">意图分布</h3>
+                            <div id="intentDistributionChart" style="height: 250px; position: relative;"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- TOP5 列表 -->
+                    <div class="top-lists-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+                        <div class="top-list" style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
+                            <h3 style="margin-bottom: 15px; color: #27ae60;">高频指令 TOP5</h3>
+                            <div id="topCommandsList" style="max-height: 200px; overflow-y: auto;">
+                                <div style="padding: 20px; text-align: center; color: #999;">暂无数据</div>
+                            </div>
+                        </div>
+                        <div class="top-list" style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
+                            <h3 style="margin-bottom: 15px; color: #e74c3c;">失败指令 TOP5</h3>
+                            <div id="topFailedList" style="max-height: 200px; overflow-y: auto;">
+                                <div style="padding: 20px; text-align: center; color: #999;">暂无数据</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 最近指令列表 -->
+                    <div class="recent-commands" style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
+                        <h3 style="margin-bottom: 15px; color: #2c3e50;">最近指令记录</h3>
+                        <div class="table-container" style="max-height: 300px; overflow-y: auto;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>时间</th>
+                                        <th>指令内容</th>
+                                        <th>识别意图</th>
+                                        <th>状态</th>
+                                        <th>置信度</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recentCommandsTable">
+                                    <tr><td colspan="5" style="text-align: center; color: #999;">暂无数据</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. 仓管操作日志标签页 -->
+        <div class="tab-content" id="logs-tab">
+            <div class="content-header">
+                <h2>仓管操作日志</h2>
+                <div class="filter-bar" style="flex-wrap: wrap; gap: 10px;">
+                    <select class="filter-select" id="logOperationTypeFilter" style="min-width: 120px;">
+                        <option value="">全部操作类型</option>
+                        <option value="add">入库</option>
+                        <option value="delete">出库</option>
+                        <option value="move">移库</option>
+                        <option value="query">查询</option>
+                        <option value="query_quantity">查询数量</option>
+                        <option value="query_location">查询位置</option>
+                        <option value="count">盘点</option>
+                        <option value="batch">批量操作</option>
+                        <option value="update">更新</option>
+                    </select>
+                    <select class="filter-select" id="logResultFilter" style="min-width: 100px;">
+                        <option value="">全部结果</option>
+                        <option value="success">成功</option>
+                        <option value="failed">失败</option>
+                    </select>
+                    <select class="filter-select" id="logWarehouseFilter" style="min-width: 120px;">
+                        <option value="">全部仓库</option>
+                        <!-- 动态加载仓库列表 -->
+                    </select>
+                    <input type="text" class="filter-input" id="logUserFilter" placeholder="操作人用户名" style="width: 150px;">
+                    <input type="text" class="filter-input" id="logProductFilter" placeholder="商品名称" style="width: 150px;">
+                    <input type="date" class="filter-input" id="logStartDate" placeholder="开始日期" style="width: 140px;">
+                    <input type="date" class="filter-input" id="logEndDate" placeholder="结束日期" style="width: 140px;">
+                    <button class="btn btn-secondary" onclick="applyLogFilters()">
+                        <span class="icon">🔍</span> 筛选
+                    </button>
+                    <button class="btn btn-secondary" onclick="resetLogFilters()">
+                        <span class="icon">🔄</span> 重置
+                    </button>
+                    <button class="btn btn-primary" onclick="exportLogs()">
+                        <span class="icon">📥</span> 导出
+                    </button>
+                </div>
+            </div>
+            <div class="content-body">
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>日志 ID</th>
+                                <th>操作时间</th>
+                                <th>操作人</th>
+                                <th>仓库</th>
+                                <th>操作类型</th>
+                                <th>商品</th>
+                                <th>数量</th>
+                                <th>结果</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logsTableBody">
+                            <!-- 动态插入日志数据 -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="logPagination" style="display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 20px; padding: 10px;">
+                    <!-- 分页控件 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 6.5 管理员操作日志标签页 -->
+        <div class="tab-content" id="admin-logs-tab">
+            <div class="content-header">
+                <h2>管理员操作日志</h2>
+                <div class="filter-bar" style="flex-wrap: wrap; gap: 10px;">
+                    <select class="filter-select" id="adminLogCategoryFilter" onchange="updateAdminLogTypeFilter()" style="min-width: 120px;">
+                        <option value="">全部类别</option>
+                        <option value="user_management">用户管理</option>
+                        <option value="rule_management">规则管理</option>
+                        <option value="dictionary_management">词典管理</option>
+                        <option value="system_settings">系统设置</option>
+                        <option value="data_management">数据管理</option>
+                    </select>
+                    <select class="filter-select" id="adminLogTypeFilter" style="min-width: 120px;">
+                        <option value="">全部类型</option>
+                    </select>
+                    <select class="filter-select" id="adminLogOperatorFilter" style="min-width: 120px;">
+                        <option value="">全部操作人</option>
+                    </select>
+                    <select class="filter-select" id="adminLogStatusFilter" style="min-width: 100px;">
+                        <option value="">全部状态</option>
+                        <option value="success">成功</option>
+                        <option value="failed">失败</option>
+                    </select>
+                    <input type="date" class="filter-input" id="adminLogStartDate" placeholder="开始日期" style="width: 140px;">
+                    <input type="date" class="filter-input" id="adminLogEndDate" placeholder="结束日期" style="width: 140px;">
+                    <button class="btn btn-secondary" onclick="applyAdminLogFilters()">筛选</button>
+                    <button class="btn btn-secondary" onclick="resetAdminLogFilters()">重置</button>
+                    <button class="btn btn-primary" onclick="exportAdminOperationLogs('excel')">
+                        <span class="icon">📥</span> 导出Excel
+                    </button>
+                </div>
+            </div>
+            <div class="content-body">
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>操作时间</th>
+                                <th>操作人</th>
+                                <th>操作类别</th>
+                                <th>操作类型</th>
+                                <th>操作详情</th>
+                                <th>目标</th>
+                                <th>结果</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminLogsTableBody">
+                            <tr><td colspan="7" style="text-align: center; padding: 20px;">加载中...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div id="adminLogPagination" style="display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 20px; padding: 10px;">
+                    <!-- 分页控件 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 7. 规则测试沙箱标签页 -->
+        <div class="tab-content" id="sandbox-tab">
+            <div class="content-header">
+                <h2>规则测试沙箱</h2>
+            </div>
+            <div class="content-body">
+                <div class="sandbox-container">
+                    <div class="sandbox-input">
+                        <h3>测试输入</h3>
+                        <textarea id="testInputText" placeholder="请输入测试语句,例如:出库牛肉 5 件到 A01 货位" rows="4"></textarea>
+                        <div class="sandbox-options">
+                            <label>
+                                <input type="checkbox" id="enableSlotExtraction" checked> 启用槽位提取
+                            </label>
+                            <label>
+                                <input type="checkbox" id="enableContextCheck" checked> 启用上下文检查
+                            </label>
+                        </div>
+                        <button class="btn btn-primary" onclick="testRule()">
+                            <span class="icon">🧪</span> 开始测试
+                        </button>
+                    </div>
+                            
+                    <div class="sandbox-output">
+                        <h3>测试结果</h3>
+                                
+                        <!-- 测试概览卡片 -->
+                        <div id="testOverview" class="test-overview" style="display:none;">
+                            <div class="overview-cards">
+                                <div class="overview-card status-card">
+                                    <div class="card-icon">✓</div>
+                                    <div class="card-title">测试状态</div>
+                                    <div class="card-value" id="testStatus">--</div>
+                                </div>
+                                <div class="overview-card time-card">
+                                    <div class="card-icon">⏱</div>
+                                    <div class="card-title">执行耗时</div>
+                                    <div class="card-value" id="executionTime">--</div>
+                                </div>
+                                <div class="overview-card intent-card">
+                                    <div class="card-icon">🎯</div>
+                                    <div class="card-title">识别意图</div>
+                                    <div class="card-value" id="recognizedIntent">--</div>
+                                </div>
+                                <div class="overview-card confidence-card">
+                                    <div class="card-icon">📊</div>
+                                    <div class="card-title">置信度</div>
+                                    <div class="card-value" id="confidenceValue">--</div>
+                                </div>
+                            </div>
+                        </div>
+                                
+                        <!-- 匹配过程时间线 -->
+                        <div id="matchingProcess" class="matching-process" style="display:none;">
+                            <h4>规则匹配过程</h4>
+                            <div class="process-timeline" id="processTimeline">
+                                <!-- 动态插入匹配步骤 -->
+                            </div>
+                        </div>
+                                
+                        <!-- 槽位详细信息 -->
+                        <div id="slotDetails" class="slot-details" style="display:none;">
+                            <h4>槽位提取详情</h4>
+                            <div class="slot-grid" id="slotGrid">
+                                <!-- 动态插入槽位卡片 -->
+                            </div>
+                        </div>
+                                
+                        <!-- 场景分析 -->
+                        <div id="sceneAnalysis" class="scene-analysis" style="display:none;">
+                            <h4>场景分析</h4>
+                            <div class="scene-info" id="sceneInfo">
+                                <!-- 动态插入场景信息 -->
+                            </div>
+                        </div>
+                                
+                        <!-- 原始详细结果(保留向后兼容) -->
+                        <div id="testResult" class="test-result">
+                            <div class="result-placeholder">点击“开始测试”查看解析结果</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 8. 系统设置标签页 -->
+        <div class="tab-content" id="settings-tab">
+            <div class="content-header">
+                <h2>系统设置</h2>
+            </div>
+            <div class="content-body">
+                <div class="settings-container">
+                    <div class="settings-section">
+                        <h3>基本信息</h3>
+                        <div class="form-group">
+                            <label>系统名称</label>
+                            <input type="text" id="systemName" value="智能语音仓库系统">
+                        </div>
+                    </div>
+                    
+                    <div class="settings-section">
+                        <h3>数据库配置</h3>
+                        <div class="form-group">
+                            <label>数据库地址</label>
+                            <input type="text" value="localhost">
+                        </div>
+                        <div class="form-group">
+                            <label>数据库端口</label>
+                            <input type="number" value="3306">
+                        </div>
+                        <div class="form-group">
+                            <label>数据库名称</label>
+                            <input type="text" value="warehouse_db">
+                        </div>
+                    </div>
+                    
+                    <div class="settings-section">
+                        <h3>NLU 配置</h3>
+                        <div class="form-group">
+                            <label>置信度阈值</label>
+                            <input type="number" value="0.7" step="0.1" min="0" max="1">
+                        </div>
+    
+                    </div>
+                    
+                    <div class="settings-section">
+                        <h3>语音服务配置</h3>
+                        <div class="form-group">
+                            <label>ASR 引擎</label>
+                            <select id="asrEngine">
+                                <option value="baidu">百度语音</option>
+                                <option value="whisper">Whisper 离线识别</option>
+                            </select>
+                            <small style="color: #666; display: block; margin-top: 4px;">
+                                Whisper: 本地运行的开源语音识别模型，无需联网
+                            </small>
+                        </div>
+                        <div class="form-group">
+                            <label>TTS 引擎</label>
+                            <select id="ttsEngine">
+                                <option value="baidu">百度语音</option>
+                                <option value="pyttsx3">pyttsx3 离线合成</option>
+                            </select>
+                            <small style="color: #666; display: block; margin-top: 4px;">
+                                pyttsx3: 本地运行的语音合成引擎，无需联网
+                            </small>
+                        </div>
+                        <div class="form-group">
+                            <label>响应超时时间（秒）</label>
+                            <input type="number" id="responseTimeout" value="2" min="1" max="10">
+                        </div>
+                    </div>
+                    
+                    <div class="settings-section">
+                        <h3>API 配置</h3>
+                        <div class="form-group">
+                            <label>App ID</label>
+                            <input type="text" id="apiAppId" placeholder="请输入百度语音 App ID">
+                        </div>
+                        <div class="form-group">
+                            <label>API Key</label>
+                            <div style="display: flex; gap: 8px;">
+                                <input type="password" id="apiKey" placeholder="请输入百度语音 API Key" style="flex: 1;">
+                                <button class="btn btn-secondary btn-sm" onclick="toggleApiKeyVisibility('apiKey', this)" title="点击显示">🙈</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Secret Key</label>
+                            <div style="display: flex; gap: 8px;">
+                                <input type="password" id="apiSecretKey" placeholder="请输入百度语音 Secret Key" style="flex: 1;">
+                                <button class="btn btn-secondary btn-sm" onclick="toggleApiKeyVisibility('apiSecretKey', this)" title="点击显示">🙈</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <button class="btn btn-secondary" onclick="testApiConnection()">测试连接</button>
+                        </div>
+                    </div>
+                    
+                    <div class="settings-section">
+                        <h3>Flask 服务配置</h3>
+                        <div class="form-group">
+                            <label>启用降噪</label>
+                            <label class="switch">
+                                <input type="checkbox" id="enableDenoise" checked>
+                                <span class="slider"></span>
+                            </label>
+                            <small style="color: #666; margin-left: 10px;">开启后可减少环境噪音对语音识别的影响</small>
+                        </div>
+                        <div class="form-group">
+                            <label>降噪级别</label>
+                            <select id="denoiseLevel">
+                                <option value="low">轻度降噪</option>
+                                <option value="medium" selected>中度降噪</option>
+                                <option value="high">深度降噪</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>服务端口</label>
+                            <input type="number" id="flaskPort" value="8000" min="1024" max="65535">
+                        </div>
+                        <div class="form-group">
+                            <label>调试模式</label>
+                            <label class="switch">
+                                <input type="checkbox" id="debugMode">
+                                <span class="slider"></span>
+                            </label>
+                            <small style="color: #666; margin-left: 10px;">开启后将显示详细错误信息</small>
+                        </div>
+                    </div>
+                    
+                    <div class="settings-actions">
+                        <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
+                        <button class="btn btn-secondary" onclick="resetSettings()">重置</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部状态栏 -->
+    <footer class="status-bar">
+        <div class="status-left">
+            <span class="status-label">系统状态：</span>
+            <span class="status-value" id="systemStatus">运行中</span>
+        </div>
+        <div class="status-center">
+            <span class="status-label">在线用户：</span>
+            <span class="status-value" id="onlineUsers">--</span>
+        </div>
+        <div class="status-right">
+            <span class="status-label">最后更新：</span>
+            <span class="status-value" id="lastUpdate">--</span>
+        </div>
+    </footer>
+
+    <!-- 用户信息全局变量 -->
+    <script>
+        window.userInfo = {{ user_info | tojson | safe }} || null;
+        
+        // 用户下拉菜单延迟控制
+        (function() {
+            const userDropdown = document.querySelector('.user-dropdown');
+            const dropdownMenu = document.querySelector('.user-dropdown-menu');
+            if (!userDropdown || !dropdownMenu) return;
+            
+            let showTimeout = null;
+            let hideTimeout = null;
+            const SHOW_DELAY = 100;   // 显示延迟（毫秒）
+            const HIDE_DELAY = 300;   // 隐藏延迟（毫秒）
+            
+            function showMenu() {
+                clearTimeout(hideTimeout);
+                showTimeout = setTimeout(() => {
+                    dropdownMenu.classList.add('show');
+                }, SHOW_DELAY);
+            }
+            
+            function hideMenu() {
+                clearTimeout(showTimeout);
+                hideTimeout = setTimeout(() => {
+                    dropdownMenu.classList.remove('show');
+                }, HIDE_DELAY);
+            }
+            
+            userDropdown.addEventListener('mouseenter', showMenu);
+            userDropdown.addEventListener('mouseleave', hideMenu);
+            dropdownMenu.addEventListener('mouseenter', () => {
+                clearTimeout(hideTimeout);
+            });
+            dropdownMenu.addEventListener('mouseleave', hideMenu);
+        })();
+    </script>
+    
+    <script>
+        // 页面加载完成后初始化 Lucide 图标
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        });
+    </script>
+    <script src="{{ url_for('static', filename='js/rule_validation.js') }}?v=20260411"></script>
+    <script src="{{ url_for('static', filename='js/admin.js') }}?v=20260411"></script>
+</body>
+</html>
