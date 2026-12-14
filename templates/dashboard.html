@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能语音仓储系统 - 数据看板</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/common.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/operator_workbench.css') }}">
+    <style>
+        .dashboard-page {
+            padding: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px 20px;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .nav-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .kpi-card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        
+        .kpi-card h3 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        
+        .kpi-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #2f5fa9;
+        }
+        
+        .kpi-card.alert .kpi-value {
+            color: #d94848;
+        }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .chart-card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .chart-card h3 {
+            font-size: 16px;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        
+        .chart-container {
+            height: 280px;
+        }
+        
+        .filters-bar {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px 20px;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .filter-group label {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .filter-input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        @media (max-width: 1200px) {
+            .kpi-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .kpi-grid {
+                grid-template-columns: 1fr;
+            }
+            .filters-bar {
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-page">
+        <!-- 顶部导航 -->
+        <header class="dashboard-header">
+            <div class="brand">
+                <h2>📊 数据看板</h2>
+                <p>实时库存数据分析与统计</p>
+            </div>
+            
+            <div class="nav-buttons">
+                <button class="btn btn-secondary" onclick="window.location.href='/operator/inventory'">管理库存</button>
+                <button class="btn btn-secondary" onclick="window.location.href='/operator/alerts'">库龄预警</button>
+                <button class="btn btn-secondary" onclick="window.location.href='/operator'">返回工作台</button>
+            </div>
+        </header>
+        
+        <!-- 筛选栏 -->
+        <div class="filters-bar">
+            <div class="filter-group">
+                <label for="warehouseSelect">仓库:</label>
+                <select id="warehouseSelect" class="filter-input">
+                    <option value="">全部仓库</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="dateRange">时间范围:</label>
+                <select id="dateRange" class="filter-input">
+                    <option value="7">近7天</option>
+                    <option value="30" selected>近30天</option>
+                    <option value="90">近90天</option>
+                    <option value="365">近一年</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" id="refreshBtn">刷新数据</button>
+        </div>
+        
+        <!-- KPI 指标卡 -->
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <h3>商品种类</h3>
+                <div class="kpi-value" id="kpiProducts">--</div>
+            </div>
+            <div class="kpi-card">
+                <h3>库存总量</h3>
+                <div class="kpi-value" id="kpiQuantity">--</div>
+            </div>
+            <div class="kpi-card">
+                <h3>货位数</h3>
+                <div class="kpi-value" id="kpiLocations">--</div>
+            </div>
+            <div class="kpi-card alert">
+                <h3>预警数量</h3>
+                <div class="kpi-value" id="kpiAlerts">--</div>
+            </div>
+        </div>
+        
+        <!-- 图表区域 -->
+        <div class="charts-grid">
+            <div class="chart-card">
+                <h3>商品类别分布</h3>
+                <div id="chartCategory" class="chart-container"></div>
+            </div>
+            <div class="chart-card">
+                <h3>库存位置分布</h3>
+                <div id="chartLocation" class="chart-container"></div>
+            </div>
+            <div class="chart-card">
+                <h3>库龄分布</h3>
+                <div id="chartAge" class="chart-container"></div>
+            </div>
+            <div class="chart-card">
+                <h3>库存状态分布</h3>
+                <div id="chartStatus" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        window.userInfo = {{ user_info | tojson | safe }} || null;
+    </script>
+    <!-- ECharts CDN with multiple fallbacks -->
+    <script>
+        // ECharts加载函数
+        (function() {
+            const cdnUrls = [
+                'https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js',
+                'https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js',
+                'https://unpkg.com/echarts@5/dist/echarts.min.js'
+            ];
+            
+            let loaded = false;
+            let currentIndex = 0;
+            
+            function loadECharts() {
+                if (currentIndex >= cdnUrls.length) {
+                    window.echarts = null;
+                    return;
+                }
+                
+                const script = document.createElement('script');
+                script.src = cdnUrls[currentIndex];
+                script.async = false;
+                
+                script.onload = function() {
+                    if (typeof echarts !== 'undefined') {
+                        window.echarts = echarts;
+                        loaded = true;
+                    } else {
+                        currentIndex++;
+                        loadECharts();
+                    }
+                };
+                
+                script.onerror = function() {
+                    currentIndex++;
+                    loadECharts();
+                };
+                
+                document.head.appendChild(script);
+            }
+            
+            loadECharts();
+        })();
+    </script>
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

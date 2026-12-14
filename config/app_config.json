@@ -1,0 +1,4 @@
+{
+  "flask_port": 8000,
+  "debug_mode": false
+}

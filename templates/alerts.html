@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能语音仓储系统 - 库存预警</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/common.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/operator_workbench.css') }}">
+    <style>
+        .alerts-page {
+            padding: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .alerts-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px 20px;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .nav-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .alert-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        
+        .stat-card h3 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+        }
+        
+        .stat-card.critical .stat-value {
+            color: #e03131;
+        }
+        
+        .stat-card.warning .stat-value {
+            color: #f08c00;
+        }
+        
+        .stat-card.normal .stat-value {
+            color: #2b8a3e;
+        }
+        
+        .filters-bar {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px 20px;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .filter-group label {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .filter-input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .alerts-table-container {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .table-header {
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .data-table thead {
+            background: #f1f3f5;
+        }
+        
+        .data-table th {
+            padding: 12px 15px;
+            text-align: left;
+            font-weight: 600;
+            color: #495057;
+            font-size: 13px;
+            border-bottom: 2px solid #dee2e6;
+        }
+        
+        .data-table tbody tr {
+            border-bottom: 1px solid #e9ecef;
+            transition: background-color 0.2s;
+        }
+        
+        .data-table tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .data-table td {
+            padding: 12px 15px;
+            font-size: 13px;
+            color: #495057;
+        }
+        
+        .alert-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .alert-critical {
+            background: #ffe3e3;
+            color: #e03131;
+        }
+        
+        .alert-warning {
+            background: #fff3bf;
+            color: #f08c00;
+        }
+        
+        .alert-normal {
+            background: #d3f9d8;
+            color: #2b8a3e;
+        }
+        
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            padding: 20px;
+        }
+        
+        .page-btn {
+            padding: 8px 16px;
+            border: 1px solid #dee2e6;
+            background: #fff;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        
+        .page-btn:hover:not(:disabled) {
+            background: #e9ecef;
+            border-color: #adb5bd;
+        }
+        
+        .page-btn.active {
+            background: #4c6ef5;
+            color: #fff;
+            border-color: #4c6ef5;
+        }
+        
+        .page-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        @media (max-width: 768px) {
+            .alert-stats {
+                grid-template-columns: 1fr;
+            }
+            .filters-bar {
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="alerts-page">
+        <!-- 顶部导航 -->
+        <header class="alerts-header">
+            <div class="brand">
+                <h2>⚠️ 库存预警</h2>
+                <p>监控库存商品库龄，及时处理临期商品</p>
+            </div>
+            
+            <div class="nav-buttons">
+                <button class="btn btn-secondary" onclick="window.location.href='/operator/inventory'">管理库存</button>
+                <button class="btn btn-secondary" onclick="window.location.href='/operator/dashboard'">数据看板</button>
+                <button class="btn btn-secondary" onclick="window.location.href='/operator'">返回工作台</button>
+            </div>
+        </header>
+        
+        <!-- 预警统计 -->
+        <div class="alert-stats">
+            <div class="stat-card critical">
+                <h3>严重预警 (>180天)</h3>
+                <div class="stat-value" id="criticalCount">--</div>
+            </div>
+            <div class="stat-card warning">
+                <h3>一般预警 (90-180天)</h3>
+                <div class="stat-value" id="warningCount">--</div>
+            </div>
+            <div class="stat-card normal">
+                <h3>正常库存 (<90天)</h3>
+                <div class="stat-value" id="normalCount">--</div>
+            </div>
+        </div>
+        
+        <!-- 筛选栏 -->
+        <div class="filters-bar">
+            <div class="filter-group">
+                <label for="warehouseSelect">仓库:</label>
+                <select id="warehouseSelect" class="filter-input">
+                    <option value="">全部仓库</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="alertLevel">预警级别:</label>
+                <select id="alertLevel" class="filter-input">
+                    <option value="all">全部</option>
+                    <option value="critical">严重</option>
+                    <option value="warning">一般</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="warningThreshold">一般预警阈值(天):</label>
+                <input type="number" id="warningThreshold" class="filter-input" value="90" min="1" style="width: 70px;">
+            </div>
+            <div class="filter-group">
+                <label for="criticalThreshold">严重预警阈值(天):</label>
+                <input type="number" id="criticalThreshold" class="filter-input" value="180" min="1" style="width: 70px;">
+            </div>
+            <button class="btn btn-secondary" id="saveThresholdBtn">保存阈值</button>
+            <button class="btn btn-primary" id="refreshBtn">刷新</button>
+            <button class="btn btn-secondary" id="exportBtn">导出报表</button>
+        </div>
+        
+        <!-- 预警列表 -->
+        <div class="alerts-table-container">
+            <div class="table-header">
+                <h3>预警商品列表</h3>
+                <span id="totalCount">共 0 条记录</span>
+            </div>
+            
+            <div id="tableContent">
+                <div class="loading-spinner" style="text-align: center; padding: 60px;">
+                    <p>⏳ 正在加载预警数据...</p>
+                </div>
+            </div>
+            
+            <!-- 分页控件 -->
+            <div class="pagination" id="pagination" style="display: none;">
+                <button class="page-btn" id="prevPage" disabled>&lt; 上一页</button>
+                <span class="page-info" id="pageInfo">第 1 页</span>
+                <button class="page-btn" id="nextPage">下一页 &gt;</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        window.userInfo = {{ user_info | tojson | safe }} || null;
+    </script>
+    <script src="{{ url_for('static', filename='js/alerts.js') }}"></script>
+</body>
+</html>

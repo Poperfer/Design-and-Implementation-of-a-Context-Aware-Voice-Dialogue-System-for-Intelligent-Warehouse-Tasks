@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录诊断工具</title>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .diagnostic-box {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        h1 { color: #667eea; }
+        .info-item {
+            padding: 10px;
+            margin: 10px 0;
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+        }
+        .success { color: #27ae60; font-weight: bold; }
+        .error { color: #e74c3c; font-weight: bold; }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background: #5568d3; }
+        pre {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="diagnostic-box">
+        <h1>🔍 仓管端登录诊断工具</h1>
+        <p>本工具用于诊断登录后无法进入仓管端的问题</p>
+    </div>
+    
+    <div class="diagnostic-box">
+        <h2>1. 环境信息</h2>
+        <div id="envInfo"></div>
+    </div>
+    
+    <div class="diagnostic-box">
+        <h2>2. 路由测试</h2>
+        <button onclick="testOperatorRoute()">测试 /operator路由</button>
+        <button onclick="testAdminRoute()">测试 /admin 路由</button>
+        <div id="routeTestResult"></div>
+    </div>
+    
+    <div class="diagnostic-box">
+        <h2>3. Session 测试</h2>
+        <button onclick="testSession()">测试 Session 存储</button>
+        <div id="sessionTestResult"></div>
+    </div>
+    
+    <div class="diagnostic-box">
+        <h2>4. 直接跳转测试</h2>
+        <button onclick="jumpToOperator()">直接跳转到仓管端</button>
+        <button onclick="jumpToAdmin()">直接跳转到管理员端</button>
+    </div>
+
+    <script>
+        // 显示环境信息
+        function showEnvInfo() {
+            const info = {
+                '当前 URL': window.location.href,
+                'Origin': window.location.origin,
+                'Protocol': window.location.protocol,
+                'Host': window.location.host,
+                'Hostname': window.location.hostname,
+                'Port': window.location.port || (window.location.protocol === 'https:' ? '443' : '80'),
+                'User Agent': navigator.userAgent
+            };
+            
+            let html = '';
+            for (let [key, value] of Object.entries(info)) {
+                html += `<div class="info-item"><strong>${key}:</strong> ${value}</div>`;
+            }
+            document.getElementById('envInfo').innerHTML = html;
+        }
+        
+        // 测试路由
+        async function testOperatorRoute() {
+            const resultDiv = document.getElementById('routeTestResult');
+            resultDiv.innerHTML = '<p>正在测试 /operator路由...</p>';
+            
+            try {
+                const response = await fetch('/operator', {
+                    method: 'GET',
+                    credentials: 'same-origin'
+                });
+                
+                if (response.status === 200) {
+                    resultDiv.innerHTML = '<p class="success">✓ /operator路由正常 (200 OK)</p>' +
+                        '<p>响应内容类型：' + response.headers.get('content-type') + '</p>' +
+                        '<p>响应内容长度：' + (await response.text()).length + ' 字节</p>';
+                } else if (response.status === 302) {
+                    resultDiv.innerHTML = '<p class="error">✗ /operator路由重定向 (302)</p>' +
+                        '<p>重定向到：' + response.url + '</p>';
+                } else if (response.status === 404) {
+                    resultDiv.innerHTML = '<p class="error">✗ /operator路由未找到 (404)</p>';
+                } else {
+                    resultDiv.innerHTML = '<p class="error">✗ 未知状态码：' + response.status + '</p>';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = '<p class="error">✗ 测试失败：' + error.message + '</p>';
+            }
+        }
+        
+        async function testAdminRoute() {
+            const resultDiv = document.getElementById('routeTestResult');
+            resultDiv.innerHTML = '<p>正在测试 /admin 路由...</p>';
+            
+            try {
+                const response = await fetch('/admin', {
+                    method: 'GET',
+                    credentials: 'same-origin'
+                });
+                
+                if (response.status === 200) {
+                    resultDiv.innerHTML = '<p class="success">✓ /admin 路由正常 (200 OK)</p>';
+                } else if (response.status === 302) {
+                    resultDiv.innerHTML = '<p class="error">✗ /admin 路由重定向 (302)</p>';
+                } else if (response.status === 404) {
+                    resultDiv.innerHTML = '<p class="error">✗ /admin 路由未找到 (404)</p>';
+                } else {
+                    resultDiv.innerHTML = '<p class="error">✗ 未知状态码：' + response.status + '</p>';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = '<p class="error">✗ 测试失败：' + error.message + '</p>';
+            }
+        }
+        
+        // 测试 Session
+        function testSession() {
+            const resultDiv = document.getElementById('sessionTestResult');
+            
+            try {
+                // 测试 localStorage
+                localStorage.setItem('test', 'value');
+                const testValue = localStorage.getItem('test');
+                
+                resultDiv.innerHTML = '<p class="success">✓ localStorage 工作正常</p>' +
+                    '<p>测试值：' + testValue + '</p>';
+                    
+                localStorage.removeItem('test');
+            } catch (error) {
+                resultDiv.innerHTML = '<p class="error">✗ localStorage 测试失败：' + error.message + '</p>';
+            }
+        }
+        
+        // 直接跳转
+        function jumpToOperator() {
+            window.location.href = window.location.origin + '/operator';
+        }
+        
+        function jumpToAdmin() {
+            window.location.href = window.location.origin + '/admin';
+        }
+        
+        // 页面加载时显示环境信息
+        showEnvInfo();
+    </script>
+</body>
+</html>

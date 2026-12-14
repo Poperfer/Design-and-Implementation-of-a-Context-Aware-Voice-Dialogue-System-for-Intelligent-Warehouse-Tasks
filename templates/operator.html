@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能语音仓储系统 - 仓管工作台</title>
+    <!-- 引入统一设计系统 -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}?v=20260411">
+    <!-- 引入 Lucide 图标库 -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/common.css') }}?v=20260411">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/operator_workbench.css') }}?v=20260411">
+</head>
+<body>
+    <div class="page-shell">
+        <header class="top-bar">
+            <div class="brand">
+                <h1>面向智能仓储作业的上下文感知语音对话系统</h1>
+                <p>Warehouse Operator Integrated Workbench</p>
+            </div>
+            <div class="top-actions">
+                <button class="btn btn-secondary" id="helpBtn">语音指令帮助</button>
+                <button class="btn btn-secondary" id="guideBtn">新手引导</button>
+                <button class="btn btn-secondary" id="inventoryViewBtn">管理库存</button>
+                <button class="btn btn-secondary" id="warehouseManageBtn">仓库管理</button>
+                <button class="btn btn-secondary" onclick="window.location.href='/operator/dashboard'">数据看板</button>
+                <button class="btn btn-secondary" onclick="window.location.href='/operator/alerts'">库龄预警</button>
+                <button class="btn btn-secondary" onclick="window.location.href='/operator/logs'">操作日志</button>
+                <div class="user-dropdown">
+                    <button class="btn btn-secondary user-menu-btn" id="userMenuBtn">
+                        <span id="userName">{{ user_info.full_name or user_info.username }}</span>
+                        <small>仓管员</small>
+                    </button>
+                    <div class="user-dropdown-menu" id="userDropdownMenu">
+                        <a href="#" class="dropdown-item" id="settingsBtn">个人设置</a>
+                        <a href="#" class="dropdown-item" id="switchAccountBtn">切换账号</a>
+                        <div class="dropdown-divider"></div>
+                        <a href="#" class="dropdown-item logout-item" id="logoutBtn">退出登录</a>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="grid-layout-new">
+            <!-- 左侧：对话轮次管理栏 -->
+            <section class="panel panel-sessions">
+                <div class="panel-header">
+                    <h2>💬 对话轮次</h2>
+                    <button class="btn btn-primary btn-sm" id="newSessionBtn" title="新建对话">+ 新建</button>
+                </div>
+                <div id="sessionList" class="session-list">
+                    <!-- 对话轮次列表 -->
+                </div>
+            </section>
+
+            <!-- 中间：语音与指令交互面板 -->
+            <section class="panel panel-chat panel-chat-main">
+                <div class="panel-header">
+                    <h2>语音与指令交互</h2>
+                    <div class="voice-status-group">
+                        <span class="badge badge-info" id="asrStatus">ASR 待机</span>
+                        <span class="badge badge-secondary" id="ttsStatus">TTS 关闭</span>
+                        <button class="btn btn-sm tts-toggle-btn" id="ttsToggleBtn" title="开启/关闭语音播报">
+                            <span class="tts-icon">🔊</span>
+                            <span class="tts-text">开启TTS</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="chat-stream" id="chatStream"></div>
+                <div class="composer">
+                    <textarea id="commandInput" placeholder="输入语音指令或文本指令，例如：可乐入库 20 箱到 A01"></textarea>
+                    
+                    <!-- 批量执行区域 -->
+                    <div class="batch-section collapsed" id="batchSection">
+                        <div class="batch-header" onclick="toggleBatchSection()">
+                            <span>📝 批量执行</span>
+                            <span class="toggle-icon">▼</span>
+                        </div>
+                        <div class="batch-content">
+                            <textarea id="batchInput" placeholder="一行一条或用分号分隔，例如：&#10;可乐入库 10 箱&#10;牛肉出库 3 件"></textarea>
+                            <div class="batch-actions">
+                                <button class="btn btn-primary btn-sm" id="runBatchBtn">批量执行</button>
+                                <span id="batchResultHint">等待执行</span>
+                            </div>
+                            <div id="batchResultBox" class="result-box"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- 附件上传区域 -->
+                    <div class="attachment-section collapsed" id="attachmentSection">
+                        <div class="attachment-header" onclick="toggleAttachmentSection()">
+                            <span>📎 附件上传</span>
+                            <span class="toggle-icon">▼</span>
+                        </div>
+                        <div class="attachment-content">
+                            <div class="file-upload-area">
+                                <input type="file" id="attachmentInput" multiple accept=".txt,.docx,image/*">
+                                <label for="attachmentInput" class="file-upload-label">📁 选择文件或拖拽到此处</label>
+                            </div>
+                            <div id="attachmentList" class="attachment-list"></div>
+                            <div class="attachment-actions">
+                                <button class="btn btn-secondary btn-sm" id="extractAttachmentBtn">提取文本到指令框</button>
+                                <button class="btn btn-danger btn-sm" id="clearAttachmentsBtn">清空附件</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="composer-actions">
+                        <button class="btn btn-secondary voice-btn" id="startVoiceBtn">
+                            <span class="btn-icon">🎤</span>
+                            <span class="btn-text">开始语音</span>
+                        </button>
+                        <button class="btn btn-secondary voice-btn" id="stopVoiceBtn">
+                            <span class="btn-icon">⏹</span>
+                            <span class="btn-text">停止语音</span>
+                        </button>
+                        <button class="btn btn-primary" id="sendCommandBtn">▶ 执行指令</button>
+                    </div>
+                    
+                    <!-- TTS控制面板 -->
+                    <div id="ttsControlPanel" class="tts-control-panel" style="display: none;">
+                        <div class="tts-control-header">
+                            <span>🔊 语音播报设置</span>
+                            <button class="btn btn-sm btn-close-tts" id="closeTtsPanelBtn">✕</button>
+                        </div>
+                        <div class="tts-control-content">
+                            <div class="tts-control-row">
+                                <label>音量</label>
+                                <input type="range" id="ttsVolumeSlider" min="0" max="100" value="80">
+                                <span id="ttsVolumeValue">80%</span>
+                            </div>
+                            <div class="tts-control-row">
+                                <label>语速</label>
+                                <input type="range" id="ttsSpeedSlider" min="0" max="9" value="5">
+                                <span id="ttsSpeedValue">5</span>
+                            </div>
+                            <div class="tts-control-row">
+                                <label>音调</label>
+                                <input type="range" id="ttsPitchSlider" min="0" max="9" value="5">
+                                <span id="ttsPitchValue">5</span>
+                            </div>
+                            <div class="tts-control-actions">
+                                <button class="btn btn-secondary btn-sm" id="ttsTestBtn">🎵 测试语音</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 行内录音确认区域 -->
+                    <div id="audioConfirmInline" class="audio-confirm-inline" style="display: none;">
+                        <div class="audio-confirm-content">
+                            <div class="audio-playback-mini">
+                                <audio id="audioPlayback" controls></audio>
+                            </div>
+                            <div class="recognized-result">
+                                <span class="result-label">识别结果：</span>
+                                <span id="recognizedTextDisplay" class="result-text"></span>
+                            </div>
+                            <div class="confirm-actions">
+                                <button class="btn btn-outline-secondary btn-sm" id="retryRecordingBtn" title="重新录音">
+                                    🔄 重试
+                                </button>
+                                <button class="btn btn-success btn-sm" id="confirmRecordingBtn" title="确认识别结果">
+                                    ✅ 确认
+                                </button>
+                                <button class="btn btn-outline-danger btn-sm" id="cancelRecordingBtn" title="取消">
+                                    ❌ 取消
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 右侧：上下文状态与管理 + 库存预警 -->
+            <div class="right-panels">
+                <section class="panel panel-side">
+                    <div class="panel-header">
+                        <h2>上下文状态与管理</h2>
+                        <div class="actions-inline">
+                            <button class="btn btn-secondary btn-sm" id="refreshContextBtn">刷新</button>
+                            <button class="btn btn-danger btn-sm" id="resetContextBtn">重置</button>
+                        </div>
+                    </div>
+                    <div class="context-grid">
+                        <div><strong>会话状态</strong><span id="ctxState">--</span></div>
+                        <div><strong>轮次</strong><span id="ctxTurn">--</span></div>
+                        <div><strong>当前意图</strong><span id="ctxIntent">--</span></div>
+                        <div><strong>场景</strong><span id="ctxScene">--</span></div>
+                        <div><strong>会话摘要</strong><span id="ctxSummary">--</span></div>
+                    </div>
+                    <details class="json-box">
+                        <summary>查看上下文实体 / 槽位</summary>
+                        <pre id="ctxJson">{}</pre>
+                    </details>
+                    <div class="warehouse-row">
+                        <label for="warehouseSelect">当前仓库: <strong id="currentWarehouseName">加载中...</strong></label>
+                        <select id="warehouseSelect"></select>
+                    </div>
+                </section>
+
+                <section class="panel panel-alert">
+                    <div class="panel-header">
+                        <h2>库存预警</h2>
+                        <button class="btn btn-secondary btn-sm" id="refreshAlertBtn">刷新</button>
+                    </div>
+                    <!-- 统计卡片 -->
+                    <div class="alert-stats" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; padding: 10px; background: #f8f9fa; border-radius: 6px;">
+                        <div class="stat-item" style="text-align: center; padding: 8px; background: white; border-radius: 4px; border-left: 3px solid #e74c3c;">
+                            <div class="stat-value" id="lowStockCount" style="font-size: 20px; font-weight: bold; color: #e74c3c;">0</div>
+                            <div class="stat-label" style="font-size: 12px; color: #666;">低库存</div>
+                        </div>
+                        <div class="stat-item" style="text-align: center; padding: 8px; background: white; border-radius: 4px; border-left: 3px solid #f39c12;">
+                            <div class="stat-value" id="expiryCount" style="font-size: 20px; font-weight: bold; color: #f39c12;">0</div>
+                            <div class="stat-label" style="font-size: 12px; color: #666;">临期/过期</div>
+                        </div>
+                    </div>
+                    <div class="threshold-row">
+                        <label>低库存 <input id="lowStockThreshold" type="number" value="20" min="1" style="width:50px"></label>
+                        <label>临期天 <input id="expiryThreshold" type="number" value="5" min="1" style="width:50px"></label>
+                    </div>
+                    <div id="alertList" class="alert-list"></div>
+                    <a href="/operator/alerts" class="btn btn-primary btn-sm" style="margin-top:8px;display:block;text-align:center;">查看全部预警</a>
+                </section>
+
+                <section class="panel panel-undo">
+                    <div class="panel-header">
+                        <h2>撤销操作</h2>
+                        <button class="btn btn-secondary btn-sm" id="refreshUndoBtn">刷新</button>
+                    </div>
+                    <!-- 撤销统计 -->
+                    <div class="undo-stats" style="display: flex; justify-content: space-between; padding: 8px 10px; background: #f8f9fa; border-radius: 6px; margin-bottom: 10px;">
+                        <span style="font-size: 12px; color: #666;">可撤销: <strong id="undoAvailableCount" style="color: #3498db;">0</strong></span>
+                        <span style="font-size: 12px; color: #666;">即将过期: <strong id="undoExpiringCount" style="color: #e74c3c;">0</strong></span>
+                    </div>
+                    <div id="undoList" class="undo-list"></div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <div id="helpModal" class="guide-modal">
+        <div class="guide-content">
+            <h3>语音指令帮助</h3>
+            <p>建议按“动作 + 商品 + 数量 + 单位 + 位置”描述。</p>
+            <ul>
+                <li>查询：查询可乐库存 / 查询 A 区库存</li>
+                <li>入库：可乐入库 20 箱到 A01</li>
+                <li>出库：牛肉出库 5 件</li>
+                <li>移库：把可乐移到 B02</li>
+                <li>批量：可乐入库10箱；牛肉出库3件；查询预警</li>
+            </ul>
+            <div class="actions-inline">
+                <button class="btn btn-primary btn-sm" id="insertHelpExampleBtn">插入示例指令</button>
+                <button class="btn btn-secondary btn-sm" id="closeHelpBtn">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="guideTooltip" class="guide-tooltip"></div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        // 页面加载完成后初始化 Lucide 图标
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        });
+        
+        window.userInfo = {{ user_info | tojson | safe }} || null;
+        
+        // 切换批量执行区域
+        function toggleBatchSection() {
+            const section = document.getElementById('batchSection');
+            section.classList.toggle('collapsed');
+        }
+        
+        // 切换附件上传区域
+        function toggleAttachmentSection() {
+            const section = document.getElementById('attachmentSection');
+            section.classList.toggle('collapsed');
+        }
+        
+        
+        // 用户下拉菜单延迟控制
+        (function() {
+            const userDropdown = document.querySelector('.user-dropdown');
+            const dropdownMenu = document.querySelector('.user-dropdown-menu');
+            if (!userDropdown || !dropdownMenu) return;
+            
+            let showTimeout = null;
+            let hideTimeout = null;
+            const SHOW_DELAY = 100;
+            const HIDE_DELAY = 300;
+            
+            function showMenu() {
+                clearTimeout(hideTimeout);
+                showTimeout = setTimeout(() => {
+                    dropdownMenu.classList.add('show');
+                }, SHOW_DELAY);
+            }
+            
+            function hideMenu() {
+                clearTimeout(showTimeout);
+                hideTimeout = setTimeout(() => {
+                    dropdownMenu.classList.remove('show');
+                }, HIDE_DELAY);
+            }
+            
+            userDropdown.addEventListener('mouseenter', showMenu);
+            userDropdown.addEventListener('mouseleave', hideMenu);
+            dropdownMenu.addEventListener('mouseenter', () => {
+                clearTimeout(hideTimeout);
+            });
+            dropdownMenu.addEventListener('mouseleave', hideMenu);
+        })();
+    </script>
+    <script src="{{ url_for('static', filename='js/operator_workbench.js') }}?v=20260411"></script>
+</body>
+</html>
