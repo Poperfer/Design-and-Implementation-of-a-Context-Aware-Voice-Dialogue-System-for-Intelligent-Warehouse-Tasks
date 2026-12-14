@@ -1,1 +1,1 @@
-本项目成功实现了一套基于语音交互的智能仓储对话系统，通过语音识别、自然语言理解和上下文感知技术，提高了仓储管理的效率和准确性。系统符合所有性能指标要求，为现代仓储管理提供了一种全新的操作方式。
+This project successfully developed an intelligent warehouse dialogue system based on voice interaction, which enhances the efficiency and accuracy of warehouse management through speech recognition, natural language understanding, and context-aware technologies. The system meets all performance requirements and offers a novel operational approach for modern warehouse management.
